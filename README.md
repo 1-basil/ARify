@@ -66,11 +66,11 @@ A modern e-commerce platform with Augmented Reality (AR) product preview capabil
 ## 🚀 Tech Stack
 
 ### Frontend
-- **React 18** - UI library
+- **React 19** - UI library
 - **Vite** - Lightning-fast build tool and dev server
 - **React Router DOM** - Client-side routing
 - **Tailwind CSS** - Utility-first CSS framework
-- **Axios** - HTTP client with interceptors
+- **Axios** - HTTP client
 - **React Toastify** - Toast notifications
 - **Google Model Viewer** - 3D/AR rendering
 
@@ -90,7 +90,7 @@ A modern e-commerce platform with Augmented Reality (AR) product preview capabil
 ## 📋 Prerequisites
 
 Before you begin, ensure you have the following installed:
-- **Node.js** (v18.x or higher) - [Download](https://nodejs.org/)
+- **Node.js** (v22.x or higher) - [Download](https://nodejs.org/)
 - **npm** (v9.x or higher) or **yarn**
 - **MongoDB** (v6.x or higher) - [Download](https://www.mongodb.com/try/download/community) or use [MongoDB Atlas](https://www.mongodb.com/cloud/atlas)
 - **Git** - [Download](https://git-scm.com/)
@@ -101,7 +101,7 @@ Before you begin, ensure you have the following installed:
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/Premsaldana/ARify.git
+git clone https://github.com/1-basil/ARify.git
 cd ARify
 ```
 
@@ -119,110 +119,37 @@ npm install
 
 ### 4. Environment Configuration
 
-#### Backend `.env` file
-Create a `.env` file in the `backend` directory with the following variables:
-
-```env
-# Server Configuration
-PORT=5000
-NODE_ENV=development
-
-# Database Configuration
-MONGODB_URI=mongodb://localhost:27017/arify
-
-# For MongoDB Atlas (cloud):
-# MONGODB_URI=mongodb+srv://username:password@cluster0.mongodb.net/arify
-
-# JWT Secret (Change this in production)
-JWT_SECRET=your_super_secret_jwt_key_change_this_in_production_12345
-
-# Email Service (Brevo)
-BREVO_API_KEY=your_brevo_api_key_here
-BREVO_SENDER_EMAIL=noreply@arify.com
-
-# CORS Configuration
-CLIENT_URL=http://localhost:5173
-
-# File Upload Limits
-MAX_FILE_SIZE=10485760  # 10MB in bytes
+```bash
+cp backend/.env.example backend/.env
 ```
 
-#### Frontend `.env` file
-Create a `.env` file in the `frontend` directory:
+Fill in `backend/.env`. The comments in `.env.example` explain each value. `MONGODB_URI` and `JWT_SECRET` are required; the `SMTP_*` values are needed only for sending email.
 
-```env
-VITE_BACKEND_URL=http://localhost:5000
-```
+The frontend needs no `.env`: the dev server forwards `/api` to `http://localhost:5000`.
 
 ### 5. Setup MongoDB
 
-**Option A: Local MongoDB**
-```bash
-# Start MongoDB service (Windows)
-net start MongoDB
-
-# Start MongoDB service (macOS/Linux)
-brew services start mongodb-community
-
-# Or run mongod directly
-mongod
-```
-
-**Option B: MongoDB Atlas (Cloud)**
-1. Create free account at [mongodb.com/cloud/atlas](https://www.mongodb.com/cloud/atlas)
-2. Create a new cluster
-3. Get connection string
-4. Update `MONGODB_URI` in backend `.env`
-
-### 6. Create Upload Directories
-```bash
-cd backend
-mkdir -p uploads/images uploads/models3d
-```
+Use a local MongoDB server, or create a free cluster on [MongoDB Atlas](https://www.mongodb.com/cloud/atlas) and put its connection string in `MONGODB_URI`. Uploaded images and 3D models are stored in the same database (GridFS), so no upload folders are needed.
 
 ---
 
 ## 🎯 Running the Application
 
-### Development Mode
-
-**Terminal 1 - Start Backend Server:**
 ```bash
+# Terminal 1: API on http://localhost:5000
 cd backend
 npm run dev
-# OR with nodemon for auto-restart
-nodemon server.js
-```
 
-You should see:
-```
-MongoDB connected successfully
-Server is running on port 5000
-```
-
-**Terminal 2 - Start Frontend Dev Server:**
-```bash
+# Terminal 2: site on http://localhost:5173
 cd frontend
 npm run dev
 ```
 
-Frontend will be available at:
-- **Frontend:** http://localhost:5173
-- **Backend API:** http://localhost:5000
+### Checks
 
-### Production Build
-
-**Frontend:**
 ```bash
-cd frontend
-npm run build      # Creates optimized build
-npm run preview    # Preview production build locally
-```
-
-**Backend:**
-```bash
-cd backend
-npm start
+cd backend && npm test                      # API tests on a temporary in-memory MongoDB
+cd frontend && npm run lint && npm run build
 ```
 
 ---
@@ -231,61 +158,27 @@ npm start
 
 ```
 ARify/
-├── frontend/
-│   ├── public/
-│   │   └── models3d/              # 3D model files (GLB/USDZ)
-│   ├── src/
-│   │   ├── components/            # Reusable React components
-│   │   │   ├── NavBar.jsx
-│   │   │   ├── Header.jsx
-│   │   │   └── Footer.jsx
-│   │   ├── context/               # React Context for state management
-│   │   │   └── AppContext.jsx
-│   │   ├── pages/                 # Page components
-│   │   │   ├── Home.jsx
-│   │   │   ├── ProductExplore.jsx
-│   │   │   ├── ARPreview.jsx
-│   │   │   ├── CreateProduct.jsx
-│   │   │   ├── ProductDetails.jsx
-│   │   │   └── Login.jsx
-│   │   ├── assets/                # Images, icons, and static files
-│   │   ├── App.jsx                # Main app component
-│   │   ├── main.jsx               # Entry point
-│   │   ├── index.css              # Global styles
-│   │   ├── tailwind.config.js     # Tailwind CSS configuration
-│   │   ├── vite.config.js         # Vite configuration
-│   │   └── package.json
-│   └── .env                        # Environment variables
-│
 ├── backend/
-│   ├── config/
-│   │   └── mongodb.js             # MongoDB connection setup
-│   ├── controllers/
-│   │   ├── authController.js      # Auth logic (signup, login, logout)
-│   │   ├── userController.js      # User data operations
-│   │   └── productController.js   # Product CRUD operations
-│   ├── middleware/
-│   │   ├── auth.js                # JWT authentication middleware
-│   │   └── upload.js              # Multer file upload middleware
-│   ├── models/
-│   │   ├── User.js                # User schema and model
-│   │   └── Product.js             # Product schema and model
+│   ├── app.js             # Express app: middleware and routes
+│   ├── server.js          # Entry point: checks config, connects, listens
+│   ├── config/            # MongoDB, email and file storage (GridFS)
+│   ├── controller/        # Auth, user and product logic
+│   ├── middleware/        # Session, uploads, rate limits, errors
+│   ├── models/            # User and Product schemas
 │   ├── routes/
-│   │   ├── authRoutes.js          # Authentication endpoints
-│   │   ├── userRoutes.js          # User endpoints
-│   │   └── productRoutes.js       # Product endpoints
-│   ├── uploads/                   # Uploaded files directory
-│   │   ├── images/                # Product images
-│   │   └── models3d/              # 3D models (GLB/USDZ)
-│   ├── server.js                  # Express server setup
-│   ├── .env                        # Environment variables
-│   ├── .gitignore                 # Git ignore rules
-│   └── package.json
-│
-├── screenshots/                   # Demo screenshots
-├── .gitignore                     # Project-level git ignore
-├── LICENSE                        # MIT License
-└── README.md                      # This file
+│   ├── test/              # API tests
+│   └── utils/
+├── frontend/
+│   ├── public/models3d/   # Models for the featured products
+│   ├── src/
+│   │   ├── components/
+│   │   ├── context/       # Session and cart state
+│   │   ├── data/          # Featured products
+│   │   ├── lib/           # API client
+│   │   └── pages/
+│   └── vercel.json        # Vercel routing
+├── project_demo_screenshots/
+└── render.yaml            # Render Blueprint for the API
 ```
 
 ---
@@ -297,7 +190,6 @@ ARify/
 #### 1. Browse Products
 - Visit the homepage to see featured products
 - Click on any product card to view full details
-- Use search/filter to find specific products
 
 #### 2. View Products in AR
 - Click **"AR Preview"** button on product page
@@ -305,7 +197,6 @@ ARify/
 - Point your device at a flat surface
 - Tap the screen to place the 3D model
 - Use pinch-to-zoom and rotate gestures to interact
-- Tap product info icon for details
 
 #### 3. Authentication
 - Click **"Login"** in navigation
@@ -317,23 +208,17 @@ ARify/
 ### For Admins
 
 #### Create New Product
-1. Log in to your admin account
-2. Click **"+ Create Product"** in navigation
+1. Log in
+2. Click **"Create Product"** in navigation
 3. Fill in product details:
    - Product name
    - Description
    - Category
    - Price
-   - Stock quantity
-4. Upload **Product Image** (JPG/PNG, max 10MB)
+4. Upload **Product Image** (JPG/PNG/WEBP, max 10MB)
 5. Upload **GLB File** (for Android AR, max 10MB)
 6. Upload **USDZ File** (for iOS AR, max 10MB)
-7. Click **Submit**
-
-#### Manage Products
-- View all products on Explore page
-- Click edit icon to modify product details
-- Click delete icon to remove product
+7. Click **Create Product**
 
 ---
 
@@ -370,52 +255,36 @@ ARify/
 
 ### Authentication Routes (`/api/auth`)
 ```
-POST   /api/auth/signup         - Register new user
-POST   /api/auth/login          - User login
-POST   /api/auth/logout         - User logout
+POST   /signup                - Register (username, email, password)
+POST   /login                 - Log in (email, password)
+POST   /logout                - Log out
+POST   /send-pass-reset-otp   - Email a password reset code (email)
+POST   /reset-password        - Set a new password (email, otp, newPassword)
+POST   /send-verify-otp       - Email a verification code (login required)
+POST   /verify-account        - Verify the account (otp, login required)
+POST   /is-auth               - Check the session (login required)
 ```
 
 ### User Routes (`/api/user`)
 ```
-GET    /api/user/userdata       - Get current user data (JWT required)
+GET    /userdata              - Current user (login required)
 ```
 
 ### Product Routes (`/api/products`)
 ```
-GET    /api/products            - Get all products
-GET    /api/products/:id        - Get single product by ID
-POST   /api/products/create     - Create new product (JWT required)
-PUT    /api/products/:id        - Update product (JWT required)
-DELETE /api/products/:id        - Delete product (JWT required)
+GET    /                      - List products
+GET    /:id                   - Get one product
+GET    /files/:fileId         - Download an image or 3D model
+POST   /create                - Create a product (login required)
+PUT    /:id                   - Update name, description, category, price or isNew (owner only)
+DELETE /:id                   - Delete a product (owner only)
 ```
 
-**Example API Call:**
-```javascript
-// Login
-const response = await axios.post('http://localhost:5000/api/auth/login', {
-  email: 'user@example.com',
-  password: 'password123'
-});
+`POST /create` takes `multipart/form-data` with `name`, `description`, `category`, `price`, `isNew` and three files of up to 10MB each: `image`, `glbModel` and `usdzModel`.
 
-// Get products
-const products = await axios.get('http://localhost:5000/api/products');
+`GET /api/health` reports whether the API can reach the database.
 
-// Create product (requires auth token in headers)
-const newProduct = await axios.post(
-  'http://localhost:5000/api/products/create',
-  {
-    name: 'Product Name',
-    description: 'Product description',
-    price: 99.99,
-    category: 'Electronics'
-  },
-  {
-    headers: {
-      Authorization: `Bearer ${token}`
-    }
-  }
-);
-```
+Sessions use an HTTP-only cookie, so browser code only needs `withCredentials: true`.
 
 ---
 
@@ -478,7 +347,7 @@ npm install
 Access to XMLHttpRequest blocked by CORS policy
 ```
 **Solution:**
-1. Verify `CLIENT_URL=http://localhost:5173` in backend `.env`
+1. Verify `CLIENT_URL` in the backend environment lists the site's exact origin
 2. Ensure CORS middleware is placed **before** routes in `server.js`
 3. Clear browser cache and restart both servers
 
@@ -491,7 +360,7 @@ rm -rf node_modules/.vite
 npm install
 
 # Check Node version
-node --version  # Should be 18.x or higher
+node --version  # Should be 22.x or higher
 ```
 
 #### MongoDB Connection Failed
@@ -509,16 +378,7 @@ mongodb-cli --uri "your_connection_string"
 ```
 
 #### File Upload Fails
-```bash
-# Verify upload directories exist
-mkdir -p uploads/images uploads/models3d
-
-# Check file permissions
-chmod -R 755 uploads/
-
-# Verify file size is under 10MB
-# Check allowed formats in multer middleware
-```
+Each file must be under 10MB, and its contents must really be PNG/JPG/WEBP, GLB or USDZ.
 
 ### AR Not Working
 
@@ -539,19 +399,7 @@ chmod -R 755 uploads/
 6. ✅ Look for flat surfaces with visible texture
 
 #### 3D Model Issues
-```javascript
-// Model appears too large/small?
-// Adjust scaling in ARPreview.jsx
-
-const getTargetSizeForCategory = (category) => {
-  return {
-    'Electronics': 0.15,
-    'Furniture': 0.80,
-    'Bottle': 0.25,
-    'Accessories': 0.10
-  }[category] || 0.30;
-};
-```
+Model too large or small in AR? Export it at 1 unit = 1 metre. For featured products, set `scale` in `frontend/src/data/products.js`.
 
 ---
 
@@ -616,83 +464,27 @@ git commit -m "Add feature description"
 git push origin main
 ```
 
-### Create .gitignore
-```
-node_modules/
-.env
-*.log
-dist/
-build/
-.DS_Store
-*.swp
-*.swo
-.vscode/
-.idea/
-```
-
 ---
 
 ## 📊 Database Schema
 
-### User Model
-```javascript
-{
-  _id: ObjectId,
-  username: String,
-  email: String,
-  password: String (hashed),
-  createdAt: Date,
-  updatedAt: Date
-}
-```
-
-### Product Model
-```javascript
-{
-  _id: ObjectId,
-  name: String,
-  description: String,
-  category: String,
-  price: Number,
-  stock: Number,
-  image: String (file path),
-  glbModel: String (file path for Android),
-  usdzModel: String (file path for iOS),
-  createdBy: ObjectId (User reference),
-  createdAt: Date,
-  updatedAt: Date
-}
-```
+See `backend/models/userModel.js` and `backend/models/productModel.js`. Product files are kept in the `productFiles` GridFS bucket.
 
 ---
 
 ## 🚀 Deployment
 
-### Deploy Backend to Heroku
-```bash
-# Install Heroku CLI
-# Create Procfile in backend directory
-echo "web: node server.js" > Procfile
+The API runs on Render, the site on Vercel and the database on MongoDB Atlas.
 
-# Deploy
-heroku login
-heroku create your-app-name
-git push heroku main
-```
+1. **MongoDB Atlas**: create a cluster and a database user, and allow access from Render. Copy the connection string.
+2. **Render**: choose **New > Blueprint** and select this repository. `render.yaml` defines the service. Enter `MONGODB_URI`, `CLIENT_URL` (the Vercel URL) and the `SMTP_*` values when asked.
+3. **Vercel**: import the repository with **Root Directory** set to `frontend`. In `vercel.json`, forward `/api` to the Render URL as the first rewrite:
+   ```json
+   { "source": "/api/:path*", "destination": "https://YOUR-SERVICE.onrender.com/api/:path*" }
+   ```
+   This keeps the session cookie first-party, which Safari on iPhone requires.
 
-### Deploy Frontend to Vercel
-```bash
-npm install -g vercel
-vercel
-
-# Update VITE_BACKEND_URL to production backend URL
-```
-
-### Deploy to AWS/DigitalOcean
-- Use Docker for containerization
-- Set up CI/CD pipeline
-- Configure environment variables
-- Set up database backups
+Render's free plan sleeps after inactivity, so the first request can take about a minute. It also blocks SMTP ports 25, 465 and 587; use Brevo's port 2525.
 
 ---
 

@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+.env.*
+# Source models the app does not load
+public/models3d/Rocking_Chair.glb
+public/models3d/thermos_-_hydration_bottle_24oz.glb
+public/models3d/thermos_optimized.glb
