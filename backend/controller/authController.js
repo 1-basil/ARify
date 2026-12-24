@@ -1,248 +1,166 @@
-import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
-import UserModel from "../models/usermodel.js";
-import transporter from "../config/nodemailer.js";
+import { randomInt } from 'node:crypto';
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import UserModel from '../models/userModel.js';
+import transporter from '../config/nodemailer.js';
+import { asText, isEmail, normalizeEmail, passwordProblem } from '../utils/validation.js';
+
+const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+const OTP_MS = 10 * 60 * 1000;
+const RESET_SENT = 'If an account uses that email, a reset code is on its way';
+
+const fail = (res, status, message) => res.status(status).json({ success: false, message });
+
+// The frontend reaches the API through its own domain, so the cookie is first-party.
+const cookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax',
+  path: '/',
+});
+
+const startSession = (res, user) => {
+  const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+  res.cookie('token', token, { ...cookieOptions(), maxAge: SESSION_MS });
+};
+
+const createOtp = () => ({ otp: String(randomInt(100000, 1000000)), expiresAt: Date.now() + OTP_MS });
+
+const otpProblem = (stored, expiresAt, given) => {
+  if (!stored || stored !== given) return 'Invalid OTP';
+  if (Date.now() > expiresAt) return 'OTP expired';
+  return null;
+};
+
+const sendMail = (to, subject, text) =>
+  transporter.sendMail({ from: process.env.SMTP_EMAIL, to, subject, text });
 
 export const register = async (req, res) => {
-    const { username, email, password } = req.body;
+  const username = asText(req.body?.username);
+  const email = normalizeEmail(req.body?.email);
+  const password = req.body?.password;
 
-    if (!username || !email || !password) {
-        return res.status(400).json({ success: false, message: "All fields are required" });
-    }
+  if (!username || !email || !password) return fail(res, 400, 'All fields are required');
+  if (!isEmail(email)) return fail(res, 400, 'Please enter a valid email address');
+  const problem = passwordProblem(password);
+  if (problem) return fail(res, 400, problem);
 
-    try {
-        const exsistingUser = await UserModel.findOne({ email });
-        if (exsistingUser) {
-            return res.status(400).json({ success: false, message: "User already exists" });
-        }
+  let user;
+  try {
+    user = await UserModel.create({ username, email, password: await bcrypt.hash(password, 10) });
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    const taken = error.keyPattern?.username ? 'That username is already taken' : 'User already exists';
+    return fail(res, 409, taken);
+  }
 
-        const hashedPassword = await bcrypt.hash(password, 10);
-        const User = new UserModel({ username, email, password: hashedPassword });
-        await User.save();
+  startSession(res, user);
+  res.status(201).json({ success: true, message: 'Account created successfully' });
 
-        const token = jwt.sign({ userId: User._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
-
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
-            maxAge: 7 * 24 * 60 * 60 * 1000
-        });
-
-        // Send email but DO NOT FAIL signup if email fails
-        try {
-            await transporter.sendMail({
-                from: process.env.SMTP_EMAIL,
-                to: email,
-                subject: 'Welcome to Our Website',
-                text: `Hello ${username}, Thank you for registering!`
-            });
-
-            return res.status(201).json({
-                success: true,
-                message: "User created successfully and welcome email sent"
-            });
-
-        } catch (emailError) {
-            console.error("Email error:", emailError.message);
-
-            return res.status(201).json({
-                success: true,
-                message: "User created successfully (email sending failed)"
-            });
-        }
-
-    } catch (error) {
-        return res.status(400).json({ success: false, message: "User is not created" });
-    }
+  // Sent after the response: signup must not wait for, or fail with, the mail server.
+  sendMail(email, 'Welcome to ARify', `Hello ${username},\n\nThank you for registering with ARify!`).catch(
+    (error) => console.error('Welcome email failed:', error.message),
+  );
 };
 
 export const login = async (req, res) => {
-    const { email,password } = req.body;
-    if (!email || !password) {
-        return res.status(400).json({ message: "All fields are required" });
-    }
-    try {
-        const user = await UserModel.findOne({ email });
-        if (!user) {
-            return res.status(400).json({ message: "could not find user" });
-        }
-        const isMatch = await bcrypt.compare(password, user.password);
-        if (!isMatch) {
-            return res.status(400).json({ message: "Invalid password" });
-        }
-        const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
-        res.cookie('token', token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-    path: '/'  // Ensure cookie is available for all routes
-});
-
-        return res.status(200).json({ message: "Login successful" });
-    } catch (error) {
-        return res.status(400).json({ message: "Login failed" });
-
-    }
-}
-
-export const logout = async (req, res) => {
-    try {
-        res.clearCookie('token', {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
-        });
-        res.success = true;
-        return res.status(200).json({ message: "Logout successful" });
-        
-
-    } catch (error) {
-        return res.status(400).json({ message: "Logout failed" });
-    }
-}
-
-
-export const sendVerifyOtp = async (req, res) => {
-    try {
-        
-        const user = await UserModel.findById(req.userId);
-        if (!user) {
-            return res.status(400).json({ message: "User not found" });
-        }
-        if (user.isAccountVerified) {
-            return res.status(400).json({ message: "Account already verified" });
-        }
-
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
-        const otpExpTime = Date.now() + 10 * 60 * 1000;
-        user.verifyOtp = otp.toString();
-        user.verifyOtpExpTime = otpExpTime;
-        await user.save();
-        const mailOptions = {
-            from: process.env.SMTP_EMAIL,
-            to: user.email,
-            subject: 'Your Account Verification OTP',
-            text: `Hello ${user.username},\n\nYour OTP for account verification is: ${otp}\nThis OTP is valid for 10 minutes.\n\nBest regards,\nThe Team Code Ninjas`
-        };
-        await transporter.sendMail(mailOptions);
-        res.json({ message: "OTP sent successfully" });
-
-    } catch (error) {
-        console.error("OTP Email Error:", error);
-        res.json({ message: "Failed to send OTP" });
-    }
-}
-
-
-export const verifyEmail = async (req, res) => {
-  try {
-    const { otp } = req.body;
-    const userId = req.userId; // make sure this comes from auth middleware
-
-    if (!userId || !otp) {
-      return res.status(400).json({ message: "All fields are required" });
-    }
-
-    const user = await UserModel.findById(userId);
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-
-    console.log("OTP from request:", otp);
-    console.log("Stored OTP in DB:", user.verifyOtp);
-
-    // Check if OTP exists and matches
-    if (!user.verifyOtp || String(user.verifyOtp) !== String(otp)) {
-      return res.status(400).json({ message: "Invalid OTP" });
-    }
-
-    // Check if OTP is expired
-    if (user.verifyOtpExpTime && Date.now() > Number(user.verifyOtpExpTime)) {
-      return res.status(400).json({ message: "OTP expired" });
-    }
-
-    // Mark account as verified and clear OTP
-    user.isAccountVerified = true;
-    user.verifyOtp = null;
-    user.verifyOtpExpTime = null;
-    await user.save();
-
-    return res.status(200).json({ message: "Email verified successfully" });
-  } catch (error) {
-    console.error("Email verification error:", error);
-    return res.status(500).json({ message: "Email verification failed" });
+  const email = normalizeEmail(req.body?.email);
+  const password = req.body?.password;
+  if (!email || typeof password !== 'string' || !password) {
+    return fail(res, 400, 'All fields are required');
   }
-}; 
 
+  const user = await UserModel.findOne({ email });
+  if (!user || !(await bcrypt.compare(password, user.password))) {
+    return fail(res, 401, 'Invalid email or password');
+  }
 
-
-// Check if user is authenticated
-export const isAuthenticated = async (req,res) => {    
-    try {
-        return res.json({ success: true });
-    } catch (error) {
-        res.json({ success: false, message: error.message });
-    }
+  startSession(res, user);
+  return res.json({ success: true, message: 'Login successful' });
 };
 
+export const logout = (req, res) => {
+  res.clearCookie('token', cookieOptions());
+  return res.json({ success: true, message: 'Logout successful' });
+};
 
-export const SendPasswordResetOtp = async (req, res) => {
-    try {
-        const {email} = req.body;         
-        if (!email) {
-            return res.status(400).json({ message: "Email is required" });
-        }
-        const user = await UserModel.findOne({ email });
-        if (!user) {
-            return res.status(400).json({ message: "User not found" });
-        }const otp = Math.floor(100000 + Math.random() * 900000).toString();
-        const otpExpTime = Date.now() + 10 * 60 * 1000;
-        user.resetOtp = otp.toString();
-        user.resetOtpExpTime = otpExpTime;
-        await user.save();
-        const mailOptions = {
-            from: process.env.SMTP_EMAIL,
-            to: user.email,
-            subject: 'Your Account Verification OTP',
-            text: `Hello ${user.username},\n\nYour OTP for account password reset is: ${otp}\nThis OTP is valid for 10 minutes.\n\nBest regards,\nThe Team Code Ninjas`
-        };
-        await transporter.sendMail(mailOptions);
-        res.json({ message: "pass reset OTP sent successfully" });
+export const isAuthenticated = (req, res) => res.json({ success: true });
 
-    } catch (error) {
-        console.error("OTP Email Error:", error);
-        res.json({ message: "Failed to pass reset OTP" });
-    }
-}
+export const sendVerifyOtp = async (req, res) => {
+  const user = await UserModel.findById(req.userId);
+  if (!user) return fail(res, 404, 'User not found');
+  if (user.isAccountVerified) return fail(res, 400, 'Account already verified');
 
+  const { otp, expiresAt } = createOtp();
+  user.verifyOtp = otp;
+  user.verifyOtpExpTime = expiresAt;
+  await user.save();
 
-export const passwordReset= async (req, res) => {
-    try {
-        const { email, otp, newPassword } = req.body;       
-        if (!email || !otp || !newPassword) {
-            return res.status(400).json({ message: "All fields are required" });
-        }
-        const user = await UserModel.findOne({ email });
-        if (!user) {
-            return res.status(400).json({ message: "User not found" });
-        }
-        if (!user.resetOtp || String(user.resetOtp) !== String(otp)) {
-            return res.status(400).json({ message: "Invalid OTP" });
-        }
-        if (user.resetOtpExpTime && Date.now() > Number(user.resetOtpExpTime)) {
-            return res.status(400).json({ message: "OTP expired" });
-        }   
-        const hashedPassword = await bcrypt.hash(newPassword, 10);
-        user.password = hashedPassword;
-        user.resetOtp = null;
-        user.resetOtpExpTime = null;
-        await user.save();
-        return res.status(200).json({ message: "Password reset successful" });
-    }   
-    catch (error) {
-        console.error("Password reset error:", error);
-        return res.status(500).json({ message: "Password reset failed" });
-    }
+  try {
+    await sendMail(
+      user.email,
+      'Your ARify verification code',
+      `Hello ${user.username},\n\nYour account verification code is: ${otp}\nIt is valid for 10 minutes.`,
+    );
+  } catch (error) {
+    console.error('Verification email failed:', error.message);
+    return fail(res, 502, 'Could not send the verification email');
+  }
+  return res.json({ success: true, message: 'OTP sent successfully' });
+};
+
+export const verifyEmail = async (req, res) => {
+  const otp = asText(req.body?.otp);
+  if (!otp) return fail(res, 400, 'OTP is required');
+
+  const user = await UserModel.findById(req.userId);
+  if (!user) return fail(res, 404, 'User not found');
+  const problem = otpProblem(user.verifyOtp, user.verifyOtpExpTime, otp);
+  if (problem) return fail(res, 400, problem);
+
+  user.isAccountVerified = true;
+  user.verifyOtp = '';
+  user.verifyOtpExpTime = 0;
+  await user.save();
+  return res.json({ success: true, message: 'Email verified successfully' });
+};
+
+export const sendPasswordResetOtp = async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  if (!isEmail(email)) return fail(res, 400, 'Please enter a valid email address');
+
+  const user = await UserModel.findOne({ email });
+  if (user) {
+    const { otp, expiresAt } = createOtp();
+    user.resetOtp = otp;
+    user.resetOtpExpTime = expiresAt;
+    await user.save();
+
+    // Not awaited, so response time and status don't reveal whether the account exists.
+    sendMail(
+      user.email,
+      'Your ARify password reset code',
+      `Hello ${user.username},\n\nYour password reset code is: ${otp}\nIt is valid for 10 minutes.`,
+    ).catch((error) => console.error('Password reset email failed:', error.message));
+  }
+  return res.json({ success: true, message: RESET_SENT });
+};
+
+export const passwordReset = async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  const otp = asText(req.body?.otp);
+  const { newPassword } = req.body ?? {};
+  if (!email || !otp || !newPassword) return fail(res, 400, 'All fields are required');
+  const weak = passwordProblem(newPassword);
+  if (weak) return fail(res, 400, weak);
+
+  const user = await UserModel.findOne({ email });
+  const problem = otpProblem(user?.resetOtp, user?.resetOtpExpTime, otp);
+  if (problem) return fail(res, 400, problem);
+
+  user.password = await bcrypt.hash(newPassword, 10);
+  user.resetOtp = '';
+  user.resetOtpExpTime = 0;
+  await user.save();
+  return res.json({ success: true, message: 'Password reset successful' });
 };

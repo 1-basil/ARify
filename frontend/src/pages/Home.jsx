@@ -1,14 +1,11 @@
-import NavBar from '../components/NavBar'
 import Header from '../components/Header'
+import NavBar from '../components/NavBar'
 
-const Home = () => {
-    
-    return ( 
-        <div className='flex felx-col item-center justify-center min-h-screen '>
-            <NavBar />
-            <Header />
-        </div>
-    )
-}
+const Home = () => (
+  <div className="flex flex-col items-center justify-center min-h-screen">
+    <NavBar />
+    <Header />
+  </div>
+)
 
 export default Home
