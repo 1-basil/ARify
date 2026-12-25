@@ -41,6 +41,12 @@ const signup = async (name) => {
   return agent;
 };
 
+const signupAdmin = async (name) => {
+  const agent = await signup(name);
+  await mongoose.model('User').updateOne({ username: name }, { role: 'admin' });
+  return agent;
+};
+
 const createProduct = (agent, overrides = {}) => {
   const fields = { name: 'Lamp', category: 'Household', price: '499', description: 'A lamp', isNew: 'true', ...overrides };
   let req = agent.post('/api/products/create');
@@ -118,9 +124,9 @@ test('email verification accepts the mailed code', async () => {
   assert.equal((await agent.get('/api/user/userdata')).body.userData.isAccountVerified, true);
 });
 
-test('a product can be created, listed, downloaded, edited and deleted by its owner', async () => {
-  const owner = await signup('owner');
-  const stranger = await signup('stranger');
+test('an admin can create, list, download, edit and delete products', async () => {
+  const owner = await signupAdmin('owner');
+  const otherAdmin = await signupAdmin('other-admin');
 
   const created = await createProduct(owner);
   assert.equal(created.status, 201, created.text);
@@ -137,9 +143,7 @@ test('a product can be created, listed, downloaded, edited and deleted by its ow
   assert.equal(file.headers['content-type'], 'model/gltf-binary');
   assert.deepEqual(file.body, GLB);
 
-  assert.equal((await stranger.put(`/api/products/${product.id}`).send({ price: 1 })).status, 403);
-  assert.equal((await stranger.delete(`/api/products/${product.id}`)).status, 403);
-  const edited = await owner.put(`/api/products/${product.id}`).send({ price: 10 });
+  const edited = await otherAdmin.put(`/api/products/${product.id}`).send({ price: 10 });
   assert.equal(edited.body.product.price, 10);
   assert.equal(edited.body.product.name, 'Lamp');
 
@@ -148,9 +152,42 @@ test('a product can be created, listed, downloaded, edited and deleted by its ow
   assert.equal((await request(app).get(`/api/products/${product.id}`)).status, 404);
 });
 
+test('ordinary users and visitors cannot change products', async () => {
+  const admin = await signupAdmin('shopkeeper');
+  const { product } = (await createProduct(admin)).body;
+  const url = `/api/products/${product.id}`;
+  const user = await signup('shopper');
+
+  assert.equal((await user.post('/api/products/create')).status, 403);
+  assert.equal((await user.put(url).send({ price: 1 })).status, 403);
+  assert.equal((await user.delete(url)).status, 403);
+  assert.equal((await request(app).put(url).send({ price: 1 })).status, 401);
+  assert.equal((await request(app).delete(url)).status, 401);
+  assert.equal((await request(app).get(url)).body.product.price, 499);
+
+  // Losing the role takes effect at once, even in an open session.
+  await mongoose.model('User').updateOne({ username: 'shopkeeper' }, { role: 'user' });
+  assert.equal((await admin.delete(url)).status, 403);
+  await mongoose.model('User').updateOne({ username: 'shopkeeper' }, { role: 'admin' });
+  assert.equal((await admin.delete(url)).status, 200);
+});
+
+test('signup cannot grant the admin role', async () => {
+  const agent = request.agent(app);
+  await agent.post('/api/auth/signup').send({
+    username: 'sneaky',
+    email: 'sneaky@example.com',
+    password: 'password123',
+    role: 'admin',
+    isAdmin: true,
+  });
+  assert.equal((await agent.get('/api/user/userdata')).body.userData.isAdmin, false);
+  assert.equal((await agent.post('/api/products/create')).status, 403);
+});
+
 test('product creation validates login, fields and file contents', async () => {
   assert.equal((await request(app).post('/api/products/create')).status, 401);
-  const agent = await signup('uploader');
+  const agent = await signupAdmin('uploader');
   assert.equal((await createProduct(agent, { price: 'abc' })).status, 400);
   assert.equal((await createProduct(agent, { category: 'Nope' })).status, 400);
 

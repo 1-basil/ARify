@@ -12,6 +12,7 @@ export const getUserProfile = async (req, res) => {
       id: user.id,
       username: user.username,
       email: user.email,
+      isAdmin: user.role === 'admin',
       isAccountVerified: user.isAccountVerified,
       createdAt: user.createdAt,
     },

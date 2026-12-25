@@ -98,7 +98,6 @@ export const createProduct = async (req, res) => {
 export const updateProduct = async (req, res) => {
   const product = await findProduct(req.params.id);
   if (!product) return fail(res, 404, 'Product not found');
-  if (String(product.createdBy) !== req.userId) return fail(res, 403, 'You can only edit your own products');
 
   product.set(readFields(req.body));
   await product.save();
@@ -108,7 +107,6 @@ export const updateProduct = async (req, res) => {
 export const deleteProduct = async (req, res) => {
   const product = await findProduct(req.params.id);
   if (!product) return fail(res, 404, 'Product not found');
-  if (String(product.createdBy) !== req.userId) return fail(res, 403, 'You can only delete your own products');
 
   await product.deleteOne();
   await deleteFiles(FILE_FIELDS.map((field) => product[field]));
