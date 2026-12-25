@@ -20,7 +20,7 @@ const App = () => (
       <Route
         path="/create-product"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute adminOnly>
             <CreateProduct />
           </ProtectedRoute>
         }

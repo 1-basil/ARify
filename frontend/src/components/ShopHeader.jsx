@@ -7,13 +7,14 @@ import UserMenu from './UserMenu'
 
 const LINKS = [
   { to: '/product-explore', label: 'Shop' },
-  { to: '/create-product', label: 'Create Product' },
+  { to: '/create-product', label: 'Create Product', adminOnly: true },
 ]
 
 const ShopHeader = () => {
   const { userData, cartCount } = useApp()
   const handleLogout = useLogout()
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const links = LINKS.filter(({ adminOnly }) => !adminOnly || userData?.isAdmin)
   const closeMenu = () => setIsMenuOpen(false)
 
   return (
@@ -22,7 +23,7 @@ const ShopHeader = () => {
         <Logo />
 
         <nav className="hidden md:flex items-center space-x-8 text-sm font-medium">
-          {LINKS.map(({ to, label }) => (
+          {links.map(({ to, label }) => (
             <NavLink
               key={to}
               to={to}
@@ -58,7 +59,7 @@ const ShopHeader = () => {
 
       {isMenuOpen && (
         <nav className="md:hidden bg-white border-t border-gray-100 absolute w-full left-0 shadow-lg px-4 py-4 space-y-2">
-          {LINKS.map(({ to, label }) => (
+          {links.map(({ to, label }) => (
             <Link key={to} to={to} onClick={closeMenu} className="block py-3 px-4 rounded-lg hover:bg-gray-50">
               {label}
             </Link>

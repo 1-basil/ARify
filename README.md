@@ -207,8 +207,15 @@ ARify/
 
 ### For Admins
 
+#### Become an Admin
+Sign up on the site, then run this with `MONGODB_URI` in `backend/.env` pointing at the same database:
+```bash
+cd backend
+npm run set-admin -- you@example.com            # add --remove to take the role away
+```
+
 #### Create New Product
-1. Log in
+1. Log in with an admin account
 2. Click **"Create Product"** in navigation
 3. Fill in product details:
    - Product name
@@ -275,9 +282,9 @@ GET    /userdata              - Current user (login required)
 GET    /                      - List products
 GET    /:id                   - Get one product
 GET    /files/:fileId         - Download an image or 3D model
-POST   /create                - Create a product (login required)
-PUT    /:id                   - Update name, description, category, price or isNew (owner only)
-DELETE /:id                   - Delete a product (owner only)
+POST   /create                - Create a product (admin only)
+PUT    /:id                   - Update name, description, category, price or isNew (admin only)
+DELETE /:id                   - Delete a product (admin only)
 ```
 
 `POST /create` takes `multipart/form-data` with `name`, `description`, `category`, `price`, `isNew` and three files of up to 10MB each: `image`, `glbModel` and `usdzModel`.
